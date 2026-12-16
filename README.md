@@ -26,7 +26,8 @@ Este servicio proporciona una API para consultar el estado de tareas de escaneo.
 │   └── app.module.ts    # Módulo principal de NestJS
 ├── lib                  # Bibliotecas internas
 │   └── aws              # Utilidades para servicios AWS (S3, DynamoDB, etc.)
-├── localstack           # Configuración para desarrollo local
+├── root.hcl             # Root de Terragrunt para AWS
+├── ministack.hcl        # Root de Terragrunt para MiniStack (desarrollo local)
 ├── aws                  # Recursos de AWS
 ├── .vscode              # Configuración de VS Code
 ├── package.json         # Dependencias del proyecto
@@ -35,7 +36,15 @@ Este servicio proporciona una API para consultar el estado de tareas de escaneo.
 
 ## Desarrollo Local
 
-Para el desarrollo local, se utiliza LocalStack para simular los servicios de AWS como DynamoDB y S3.
+Para el desarrollo local se usa [MiniStack](https://github.com/ministackorg/ministack) desde
+[titvo-dev](https://github.com/KaribuLab/titvo-dev). Las mismas unidades de `aws/` se aplican
+contra el emulador eligiendo el root alternativo:
+
+```bash
+AWS_STAGE=local TG_ROOT_FILE=ministack.hcl terragrunt run --all --working-dir aws apply
+```
+
+`npm run dev` (turbowatch) compila y despliega en MiniStack en cada cambio.
 
 ## API
 
