@@ -69,6 +69,8 @@ inputs = {
         "Effect" : "Allow",
         "Action" : [
           "dynamodb:GetItem",
+          # Keep the previous Lambda version and code rollback working during rollout.
+          "dynamodb:PutItem",
           "dynamodb:UpdateItem",
         ],
         "Resource" : "${dependency.parameters.outputs.parameters["${local.base_path}/infra/dynamo/task-table-arn"]}"
