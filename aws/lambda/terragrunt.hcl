@@ -7,10 +7,11 @@ locals {
   function_name = "${local.serverless.locals.service_name}-lambda-${local.serverless.locals.stage}"
   common_tags   = local.serverless.locals.common_tags
   base_path     = "${local.serverless.locals.parameter_path}/${local.serverless.locals.stage}"
+  is_local      = local.serverless.locals.stage == "local"
 }
 
 include {
-  path = find_in_parent_folders()
+  path = find_in_parent_folders(get_env("TG_ROOT_FILE", "root.hcl"))
 }
 
 dependency log {
@@ -122,7 +123,10 @@ inputs = {
       },
     ]
   })
-  environment_variables = {
+  # En el entorno local (MiniStack) los clientes AWS de la lambda apuntan al emulador.
+  environment_variables = merge(local.is_local ? {
+    AWS_ENDPOINT = get_env("AWS_ENDPOINT_URL", "http://ministack:4566")
+    } : {}, {
     API_KEY_TABLE_NAME  = dependency.parameters.outputs.parameters["${local.base_path}/infra/dynamo/apikey-table-name"]
     TASK_TABLE_NAME     = dependency.parameters.outputs.parameters["${local.base_path}/infra/dynamo/task-table-name"]
     CONFIG_TABLE_NAME   = dependency.parameters.outputs.parameters["${local.base_path}/infra/dynamo/parameter-table-name"]
@@ -130,7 +134,7 @@ inputs = {
     NO_COLOR            = "true"
     LOG_LEVEL           = "debug"
     AWS_STAGE           = local.serverless.locals.stage
-  }
+  })
   runtime       = "nodejs20.x"
   handler       = "src/entrypoint.handler"
   bucket        = local.serverless.locals.service_bucket

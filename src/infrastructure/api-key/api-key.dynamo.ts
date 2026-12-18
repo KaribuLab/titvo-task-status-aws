@@ -96,7 +96,7 @@ export class DynamoApiKeyRepository extends ApiKeyRepository {
 }
 
 export function createApiKeyRepository (options: ApiKeyRepositoryOptions): ApiKeyRepository {
-  const dynamoDBClient = options.awsStage === 'localstack'
+  const dynamoDBClient = options.awsStage === 'local'
     ? new DynamoDBClient({ endpoint: options.awsEndpoint })
     : new DynamoDBClient()
 
