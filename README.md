@@ -37,6 +37,8 @@ Este servicio proporciona una API para consultar el estado de tareas de escaneo.
 
 Para el desarrollo local, se utiliza LocalStack para simular los servicios de AWS como DynamoDB y S3.
 
+Con las dependencias y los submódulos instalados, ejecuta `npm test` para probar la reconciliación de estados con clientes simulados, sin conectarte a AWS.
+
 ## API
 
 ### Endpoint
@@ -67,6 +69,8 @@ Para el desarrollo local, se utiliza LocalStack para simular los servicios de AW
   }
 }
 ```
+
+Si AWS Batch informa un fallo, este endpoint solo marca como `FAILED` una tarea existente que sigue activa (`PENDING` o `IN_PROGRESS`) para ese mismo job. Solo actualiza `status` y `updated_at`: no borra ni escribe los diagnósticos guardados en `scan_result`. Si otro escritor gana, el endpoint vuelve a leer el registro con consistencia fuerte y devuelve su estado, fecha y resultado; si ya no existe, responde con el error habitual de tarea no encontrada. La respuesta conserva el mismo formato y no inventa diagnósticos ni cobertura cuando no se registraron.
 
 ## Despliegue
 

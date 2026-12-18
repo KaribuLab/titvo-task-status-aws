@@ -69,7 +69,7 @@ inputs = {
         "Effect" : "Allow",
         "Action" : [
           "dynamodb:GetItem",
-          "dynamodb:PutItem",
+          "dynamodb:UpdateItem",
         ],
         "Resource" : "${dependency.parameters.outputs.parameters["${local.base_path}/infra/dynamo/task-table-arn"]}"
       },

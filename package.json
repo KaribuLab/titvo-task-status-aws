@@ -11,6 +11,7 @@
   "scripts": {
     "clean": "rimraf dist build",
     "lint": "ts-standard | snazzy",
+    "test": "node test/run.cjs",
     "build": "npm run clean && rspack build"
   },
   "keywords": [
