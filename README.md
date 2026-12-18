@@ -46,6 +46,8 @@ AWS_STAGE=local TG_ROOT_FILE=ministack.hcl terragrunt run --all --working-dir aw
 
 `npm run dev` (turbowatch) compila y despliega en MiniStack en cada cambio.
 
+Con las dependencias y los submódulos instalados, ejecuta `npm test` para probar la reconciliación de estados con clientes simulados, sin conectarte a AWS.
+
 ## API
 
 ### Endpoint
@@ -76,6 +78,8 @@ AWS_STAGE=local TG_ROOT_FILE=ministack.hcl terragrunt run --all --working-dir aw
   }
 }
 ```
+
+Si AWS Batch informa un fallo, este endpoint solo marca como `FAILED` una tarea existente que sigue activa (`PENDING` o `IN_PROGRESS`) para ese mismo job. Solo actualiza `status` y `updated_at`: no borra ni escribe los diagnósticos guardados en `scan_result`. Si otro escritor gana, el endpoint vuelve a leer el registro con consistencia fuerte y devuelve su estado, fecha y resultado; si ya no existe, responde con el error habitual de tarea no encontrada. La respuesta conserva el mismo formato y no inventa diagnósticos ni cobertura cuando no se registraron.
 
 ## Despliegue
 

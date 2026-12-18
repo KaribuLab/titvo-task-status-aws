@@ -1,7 +1,7 @@
-import { DynamoDBClient, PutItemCommand, GetItemCommand } from '@aws-sdk/client-dynamodb'
+import { AttributeValue, ConditionalCheckFailedException, DynamoDBClient, GetItemCommand, UpdateItemCommand } from '@aws-sdk/client-dynamodb'
 import { marshall, unmarshall } from '@aws-sdk/util-dynamodb'
 import { Logger } from '@nestjs/common'
-import { TaskArgs, TaskEntity, TaskRepository, TaskResult, TaskSource, TaskStatus } from '@titvo/trigger'
+import { TaskArgs, TaskEntity, TaskNotFoundError, TaskRepository, TaskResult, TaskSource, TaskStatus } from '@titvo/trigger'
 
 export interface TaskRepositoryOptions {
   tableName: string
@@ -21,32 +21,61 @@ export class DynamoTaskRepository extends TaskRepository {
   }
 
   async save (document: TaskEntity): Promise<void> {
-    await this.dynamoDBClient.send(new PutItemCommand({
-      TableName: this.tableName,
-      Item: marshall({
-        scan_id: document.id,
-        source: document.source,
-        repository_id: document.repositoryId,
-        job_id: document.jobId,
-        args: document.args,
-        result: document.result,
-        status: document.status,
-        created_at: document.createdAt,
-        updated_at: document.updatedAt
-      })
-    }))
+    const { id, jobId, status, updatedAt } = document
+    if (id === undefined || jobId === undefined || status !== TaskStatus.FAILED) {
+      throw new Error('Only failed tasks with a scan ID and job ID can be reconciled')
+    }
+
+    let item: Record<string, AttributeValue> | undefined
+    try {
+      const result = await this.dynamoDBClient.send(new UpdateItemCommand({
+        TableName: this.tableName,
+        Key: marshall({ scan_id: id }),
+        ConditionExpression: 'attribute_exists(scan_id) AND job_id = :jobId AND #status IN (:pending, :inProgress)',
+        UpdateExpression: 'SET #status = :failed, updated_at = :updatedAt',
+        ExpressionAttributeNames: { '#status': 'status' },
+        ExpressionAttributeValues: marshall({
+          ':jobId': jobId,
+          ':pending': TaskStatus.PENDING,
+          ':inProgress': TaskStatus.IN_PROGRESS,
+          ':failed': status,
+          ':updatedAt': updatedAt
+        }),
+        ReturnValues: 'ALL_NEW'
+      }))
+      item = result.Attributes
+      if (item === undefined) throw new Error('Reconciled task attributes were not returned')
+    } catch (error) {
+      if (!(error instanceof ConditionalCheckFailedException)) throw error
+      item = await this.readItem(id, true)
+      if (item === undefined) throw new TaskNotFoundError('Task not found')
+    }
+
+    // The pinned status use case returns these fields from the same object after save.
+    const current = this.toTask(unmarshall(item))
+    document.status = current.status
+    document.updatedAt = current.updatedAt
+    document.result = current.result
   }
 
   async getById (scanId: string): Promise<TaskEntity | null> {
+    const item = await this.readItem(scanId)
+    if (item === undefined) return null
+    const unmarshalledItem = unmarshall(item)
+    this.logger.debug(`Scan result: ${JSON.stringify(unmarshalledItem.scan_result)}`)
+    return this.toTask(unmarshalledItem)
+  }
+
+  private async readItem (scanId: string, consistent = false): Promise<Record<string, AttributeValue> | undefined> {
     const result = await this.dynamoDBClient.send(new GetItemCommand({
       TableName: this.tableName,
-      Key: marshall({ scan_id: scanId })
+      Key: marshall({ scan_id: scanId }),
+      ...(consistent ? { ConsistentRead: true } : {})
     }))
-    if (result.Item === undefined) {
-      return null
-    }
-    const unmarshalledItem = unmarshall(result.Item)
-    this.logger.debug(`Scan result: ${JSON.stringify(unmarshalledItem.scan_result)}`)
+    return result.Item
+  }
+
+  private toTask (unmarshalledItem: ReturnType<typeof unmarshall>): TaskEntity {
     return {
       id: unmarshalledItem.scan_id,
       source: unmarshalledItem.source as TaskSource,
